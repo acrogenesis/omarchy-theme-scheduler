@@ -404,6 +404,18 @@ Panel {
             }
           }
 
+          Toggle {
+            width: parent.width
+            label: "Randomize theme wallpapers"
+            description: "Pick a random wallpaper from the selected theme each time it is applied."
+            checked: root.service ? root.service.randomBackground : false
+            foreground: root.foreground
+            fontFamily: root.fontFamily
+            enabled: root.service !== null
+            onClicked: if (root.service)
+              root.service.updateSchedule({ randomBackground: !root.service.randomBackground })
+          }
+
           PanelSeparator { width: parent.width; foreground: root.foreground }
 
           Column {

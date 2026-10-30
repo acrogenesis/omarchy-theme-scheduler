@@ -68,6 +68,7 @@ BarWidget {
         + " desired=" + service.desiredTheme
         + " next=\"" + service.nextSwitchText + "\""
         + " mode=" + service.scheduleMode
+        + " randomBackground=" + service.randomBackground
         + " period=" + service.period
         + (service.scheduleMode === "solar"
           ? " sunrise=" + service.sunriseText

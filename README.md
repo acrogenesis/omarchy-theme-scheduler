@@ -11,6 +11,7 @@ after sleep or restart, and does not require root access or systemd units.
 - Independent day and night themes
 - Sunrise/sunset scheduling, computed locally, from a location it works out for itself
 - Random light and dark choices using each theme's Omarchy mode metadata
+- Optional random wallpaper variants for both fixed and random theme choices
 - 15-minute schedule controls
 - Local-time operation with overnight schedules supported
 - Resume/restart catch-up
@@ -67,12 +68,24 @@ At each day/night boundary, the service applies the configured theme with
 means choosing another theme manually will not be immediately undone; the
 scheduler takes control again at the next boundary.
 
+While automatic switching is on, changing the theme for the current day or
+night period applies it immediately. The other period's choice takes effect
+at its next boundary.
+
 The day and night pickers also offer **Random light theme** and **Random dark
 theme**. Omarchy declares the classification as `mode = "light"` or `mode =
 "dark"` in each theme's effective `colors.toml`. Themes without that metadata
 remain available for explicit selection but are excluded from random choices.
 Each picker lists its matching mode first, the opposite mode second, and any
 unclassified themes last; themes within every group are alphabetical.
+
+Enable **Randomize theme wallpapers** to pick from the chosen theme's images
+each time it is applied, including **Apply scheduled theme now** and middle-click.
+This also works with a fixed day or night theme, so its wallpaper can change
+without changing its palette. It includes extra images from
+`~/.config/omarchy/backgrounds/<theme-slug>/` and avoids the current wallpaper
+when another image is available. A theme with one image keeps using it; a theme
+without images still applies its palette. The option defaults to off.
 
 The service evaluates the wall clock every minute. If the computer sleeps
 through a boundary or Omarchy Shell starts later, it applies the theme for
@@ -129,7 +142,9 @@ sunrise and sunset fall either side of local midnight.
 ```bash
 node tests/test_schedule.js
 bash tests/test_theme_catalog.sh
+bash tests/test_theme_apply.sh
 bash tests/test_timezone_location.sh
+bash tests/test_service.sh # Quickshell integration with an isolated HOME
 omarchy plugin validate .
 qmllint -I /usr/share/omarchy/shell ./*.qml
 ```

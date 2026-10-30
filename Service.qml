@@ -17,11 +17,14 @@ Item {
     String(Qt.resolvedUrl("ThemeCatalog.sh")).replace(/^file:\/\//, ""))
   readonly property string timezoneScriptPath: decodeURIComponent(
     String(Qt.resolvedUrl("TimezoneLocation.sh")).replace(/^file:\/\//, ""))
+  readonly property string themeApplyScriptPath: decodeURIComponent(
+    String(Qt.resolvedUrl("ThemeApply.sh")).replace(/^file:\/\//, ""))
 
   property bool loaded: false
   property bool enabled: false
   property string dayTheme: Schedule.DEFAULTS.dayTheme
   property string nightTheme: Schedule.DEFAULTS.nightTheme
+  property bool randomBackground: Schedule.DEFAULTS.randomBackground
   property int dayStart: Schedule.DEFAULTS.dayStart
   property int nightStart: Schedule.DEFAULTS.nightStart
   property string scheduleMode: Schedule.DEFAULTS.scheduleMode
@@ -57,12 +60,15 @@ Item {
   readonly property string inheritedSummary: Schedule.locationLabel(inheritedLocation)
 
   property var themes: []
+  property bool themesLoaded: false
   readonly property var dayThemeOptions: Schedule.themeOptions(themes, Schedule.RANDOM_LIGHT)
   readonly property var nightThemeOptions: Schedule.themeOptions(themes, Schedule.RANDOM_DARK)
   property string currentTheme: "Unknown"
   property date now: new Date()
   property bool switchBusy: false
+  property bool selectionApplyPending: false
   property string pendingTheme: ""
+  property bool pendingRandomBackground: false
   property string pendingBoundary: ""
   property string lastError: ""
   property string lastAction: ""
@@ -103,6 +109,7 @@ Item {
       enabled: root.enabled,
       dayTheme: root.dayTheme,
       nightTheme: root.nightTheme,
+      randomBackground: root.randomBackground,
       dayStart: root.dayStart,
       nightStart: root.nightStart,
       scheduleMode: root.scheduleMode,
@@ -132,6 +139,7 @@ Item {
     root.enabled = config.enabled
     root.dayTheme = config.dayTheme
     root.nightTheme = config.nightTheme
+    root.randomBackground = config.randomBackground
     root.dayStart = config.dayStart
     root.nightStart = config.nightStart
     root.scheduleMode = config.scheduleMode
@@ -157,12 +165,22 @@ Item {
   function setEnabled(value) {
     saveConfig({ enabled: value === true })
     if (value === true) Qt.callLater(root.applyNow)
-    else root.lastAction = "Automatic switching disabled"
+    else {
+      root.selectionApplyPending = false
+      root.lastAction = "Automatic switching disabled"
+    }
   }
 
   function updateSchedule(patch) {
+    root.now = new Date()
+    var activeKey = root.period === "day" ? "dayTheme" : "nightTheme"
+    var previousTheme = root[activeKey]
     saveConfig(patch)
     root.lastAction = "Schedule saved"
+    if (root.enabled && root[activeKey] !== previousTheme) {
+      root.selectionApplyPending = true
+      Qt.callLater(root.reconcile)
+    }
   }
 
   function refreshThemes() {
@@ -173,7 +191,7 @@ Item {
     if (!root.loaded || !root.enabled || root.switchBusy) return
     root.now = new Date()
     var boundary = Schedule.boundaryToken(root.now, root.effectiveConfig())
-    if (boundary === root.lastHandledBoundary) return
+    if (boundary === root.lastHandledBoundary && !root.selectionApplyPending) return
     switchSelection(root.desiredSelection, boundary)
   }
 
@@ -185,6 +203,9 @@ Item {
   }
 
   function switchSelection(selection, boundary) {
+    // Startup config can arrive before the theme catalog. Its completion
+    // reconciles again, so wait rather than report an empty random pool.
+    if (Schedule.randomMode(selection) && !root.themesLoaded) return
     var target = Schedule.resolveTheme(selection, root.themes,
                                        root.currentTheme, Math.random())
     if (!target) {
@@ -202,18 +223,21 @@ Item {
       return
     }
 
+    root.selectionApplyPending = false
     root.pendingTheme = target
+    root.pendingRandomBackground = root.randomBackground
     root.pendingBoundary = boundary
     root.lastError = ""
 
-    if (root.currentTheme.toLowerCase() === target.toLowerCase()) {
+    if (!root.randomBackground && root.currentTheme.toLowerCase() === target.toLowerCase()) {
       root.lastHandledBoundary = boundary
       saveConfig({ lastHandledBoundary: boundary })
       root.lastAction = target + " is already active"
       return
     }
 
-    switchProcess.command = ["omarchy", "theme", "set", target]
+    switchProcess.command = ["bash", root.themeApplyScriptPath, target,
+                             root.randomBackground ? "true" : "false"]
     root.switchBusy = true
     switchProcess.running = true
   }
@@ -280,6 +304,7 @@ Item {
         return
       }
       root.themes = Schedule.parseThemeCatalog(themeListOutput.text)
+      root.themesLoaded = true
       Qt.callLater(root.reconcile)
     }
   }
@@ -296,14 +321,17 @@ Item {
         root.lastHandledBoundary = root.pendingBoundary
         root.currentTheme = applied
         root.saveConfig({ lastHandledBoundary: root.pendingBoundary })
-        root.lastAction = "Switched to " + applied
+        root.lastAction = root.pendingRandomBackground
+          ? "Applied " + applied + " with a random wallpaper" : "Switched to " + applied
         root.lastError = ""
         currentThemeFile.reload()
       } else {
         root.lastError = String(switchError.text || "Theme switch failed").trim()
       }
       root.pendingTheme = ""
+      root.pendingRandomBackground = false
       root.pendingBoundary = ""
+      if (root.selectionApplyPending) Qt.callLater(root.reconcile)
     }
   }
 

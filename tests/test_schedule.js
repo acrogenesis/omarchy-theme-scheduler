@@ -62,6 +62,11 @@ eq("overnight night", Schedule.periodAt(new Date(2026, 7, 13, 10, 0), overnight)
 eq("overnight token crosses date", Schedule.boundaryToken(new Date(2026, 7, 13, 2, 0), overnight), "2026-08-12@day@1200");
 
 eq("invalid values normalize", Schedule.normalize({ enabled: 1, dayStart: -1, nightStart: "x" }), Schedule.DEFAULTS);
+eq("background randomization defaults off", Schedule.normalize({}).randomBackground, false);
+eq("background randomization persists", Schedule.normalize({ randomBackground: true }).randomBackground, true);
+eq("background randomization requires a boolean",
+  ["true", 1, null, false].map((value) => Schedule.normalize({ randomBackground: value }).randomBackground),
+  [false, false, false, false]);
 eq("equal starts are separated", Schedule.normalize({ dayStart: 60, nightStart: 60 }).nightStart, 780);
 eq("quarter-hour options", Schedule.timeOptions(15).length, 96);
 eq("time label", Schedule.timeLabel(65), "01:05");
