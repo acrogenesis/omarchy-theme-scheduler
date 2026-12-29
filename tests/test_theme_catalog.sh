@@ -35,8 +35,15 @@ printf '%65536s\nmode = "dark"\n' '' >"$themes/long-file/colors.toml"
 actual=$(timeout 5 bash "$script")
 [[ $actual != *Invalid* && $actual == *$'Long File\t\n'* && $actual == *$'Pipe\t' ]]
 
-mkdir -p "$themes"/item-{001..300}
+# Use only valid names for the count check. Directory traversal order
+# varies across filesystems, and rejected names also consume a scan slot.
+export HOME="$test_root/many"
+mkdir -p "$HOME/.config/omarchy/themes"/item-{001..300}
 timeout 15 bash "$script" >"$test_root/catalog"
-[[ $(wc -l <"$test_root/catalog") == 256 ]]
-[[ $(wc -c <"$test_root/catalog") -le $((256 * 262)) ]]
+rows=$(wc -l <"$test_root/catalog")
+bytes=$(wc -c <"$test_root/catalog")
+if (( rows != 256 || bytes > 256 * 262 )); then
+  printf 'FAIL expected 256 bounded catalog rows, got %s rows and %s bytes\n' "$rows" "$bytes" >&2
+  exit 1
+fi
 printf 'ok - theme catalog caps names, rows and metadata reads, skips non-files\n'
