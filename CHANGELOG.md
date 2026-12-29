@@ -7,11 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
 - [Feature] Optional random wallpaper variants for fixed and random scheduled themes.
 - [Feature] Apply edits to the current period's theme immediately while automatic switching is on.
 - [Fix] Wait for the theme catalog before resolving random choices at startup.
 - [Fix] Wait for the solar location on startup to avoid an unnecessary theme change.
 - [Fix] Choose random wallpapers after theme hooks finish moving images.
+- [Fix] Use Omarchy's palette for the panel's fallback colors on Qt 6.12.
 - [Fix] Timezone location lookup follows Debian/Ubuntu zoneinfo symlinks.
 
 ## [0.3.0] - 2026-08-16
@@ -44,7 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Persistent configuration under `~/.config/omarchy/theme-scheduler/`.
 - Scheduling unit tests and GitHub Actions CI.
 
-[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.3.0...HEAD
-[0.3.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/releases/tag/v0.1.0
+[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/45f4720110d566db8078a59785244af37613ec92...v0.4.0
+[0.3.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.2.0...45f4720110d566db8078a59785244af37613ec92
+[0.2.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/b01e7f6d13f258c0b4e58f3116d275eeea981035...v0.2.0
+[0.1.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/tree/b01e7f6d13f258c0b4e58f3116d275eeea981035
