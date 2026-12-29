@@ -53,7 +53,7 @@ the old widget ID in place. Keep only one scheduler enabled.
 ## Requirements
 
 - Omarchy 4 with the Quattro shell plugin API
-- Bash, GNU coreutils, findutils, sed, awk and tzdata, included in Omarchy
+- Bash 5.1 or later, GNU coreutils, findutils, sed, awk and tzdata, included in Omarchy
 - No extra packages, root access or network service required
 
 ## Remove
@@ -117,6 +117,19 @@ The service evaluates the wall clock every minute. If the computer sleeps
 through a boundary or Omarchy Shell starts later, it applies the theme for
 the current period when it resumes.
 
+### Local data limits
+
+The scheduler reads up to 16 KiB each from its settings and Omarchy's shared
+weather file, and up to 1 KiB from the active theme name. If the settings
+file is oversized or contains invalid JSON, switching pauses. The scheduler
+leaves the file untouched and reloads it when you fix it. An oversized weather
+file falls back to the system timezone.
+
+The picker scans up to 256 theme directories, starting with user themes.
+It reads at most the first 64 KiB of each `colors.toml`. Wallpaper selection
+uses a single pass over the entire gallery, so images near the end remain
+eligible without storing a list of paths.
+
 ## Solar scheduling
 
 Choose **Sunrise & sunset** in the panel. There is usually nothing else to set:
@@ -171,6 +184,7 @@ The portable checks use Node.js, Bash and ShellCheck.
 node tests/test_manifest.js
 node tests/test_schedule.js
 shellcheck ./*.sh tests/*.sh
+bash tests/test_small_file.sh
 bash tests/test_theme_catalog.sh
 bash tests/test_theme_apply.sh
 bash tests/test_timezone_location.sh

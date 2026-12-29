@@ -23,6 +23,8 @@ jobs:
         run: shellcheck ./*.sh tests/*.sh
       - name: Test scheduling logic
         run: node tests/test_schedule.js
+      - name: Test bounded file reads
+        run: bash tests/test_small_file.sh
       - name: Test theme catalog
         run: bash tests/test_theme_catalog.sh
       - name: Test theme application and random backgrounds

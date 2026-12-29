@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.acrogenesis.theme-scheduler",
   "name": "Theme Scheduler",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "author": "acrogenesis",
   "license": "MIT",
   "description": "Automatically switch between light and dark Omarchy themes at sunrise and sunset, or at fixed times.",

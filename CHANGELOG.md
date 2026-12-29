@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-29
+
+- [Fix] Bound raw file reads before data enters Quickshell. Pause scheduling on invalid settings and resume after the file is repaired.
+- [Fix] Cap theme discovery at 256 directories and process the catalog one row at a time.
+- [Fix] Sample wallpapers in a single pass and check for manual theme changes before applying the result.
+
 ## [0.5.0] - 2026-12-29
 
 - [Breaking] The plugin ID and IPC target are now `io.github.acrogenesis.theme-scheduler`.
@@ -55,7 +61,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Persistent configuration under `~/.config/omarchy/theme-scheduler/`.
 - Scheduling unit tests and GitHub Actions CI.
 
-[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/45f4720110d566db8078a59785244af37613ec92...v0.4.0
 [0.3.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.2.0...45f4720110d566db8078a59785244af37613ec92

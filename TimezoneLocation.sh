@@ -10,6 +10,7 @@
 # cannot be resolved or is missing from the tables.
 
 zoneinfo="${TZDIR:-/usr/share/zoneinfo}"
+export LC_ALL=C
 
 # TZ wins when set. A leading colon is allowed by POSIX; an absolute value
 # names a file rather than a zone, so it resolves against the zoneinfo tree.
@@ -21,7 +22,7 @@ if [[ $zone == /* ]]; then
 elif [[ -z $zone ]]; then
   # timedatectl first: it reports the name whether /etc/localtime is a symlink
   # or a plain copy, and readlink cannot tell you the zone of a copy at all.
-  zone=$(timedatectl show -p Timezone --value 2>/dev/null)
+  zone=$(timedatectl show -p Timezone --value 2>/dev/null | head -c 256)
 
   # Without systemd the symlink is the usual record, and Debian and Ubuntu also
   # write the name out. A copied /etc/localtime on a system with neither is the
@@ -29,24 +30,25 @@ elif [[ -z $zone ]]; then
   if [[ -z $zone || $zone == "n/a" ]]; then
     link=$(readlink -f /etc/localtime 2>/dev/null)
     zone="${link#"$zoneinfo"/}"
-    [[ -z $zone || $zone == /* ]] && [[ -r /etc/timezone ]] && zone=$(</etc/timezone)
+    [[ -z $zone || $zone == /* ]] && [[ -f /etc/timezone ]] && zone=$(head -c 256 /etc/timezone)
   fi
 fi
 
 zone="${zone//[[:space:]]/}"
-[[ -n $zone && $zone != /* ]] || exit 0
+[[ -n $zone && $zone != /* && ${#zone} -le 255 ]] || exit 0
 
 # zone1970.tab is the current table; zone.tab additionally carries zones kept
 # only for backward compatibility. Field 2 is the coordinates, field 3 the zone
 # name.
 lookup() {
   local candidate=$1 table
+  [[ ${#candidate} -le 255 ]] || return 1
   for table in "$zoneinfo/zone1970.tab" "$zoneinfo/zone.tab"; do
     [[ -f $table ]] || continue
 
     local coordinates
-    coordinates=$(awk -F'\t' -v zone="$candidate" \
-      '$1 !~ /^#/ && $3 == zone { print $2; exit }' "$table")
+    coordinates=$(head -c 262144 -- "$table" | awk -F'\t' -v zone="$candidate" \
+      '$1 !~ /^#/ && $3 == zone && length($2) <= 16 { print $2; exit }')
 
     if [[ -n $coordinates ]]; then
       printf '%s\t%s\n' "$candidate" "$coordinates"

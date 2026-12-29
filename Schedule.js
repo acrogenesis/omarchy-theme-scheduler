@@ -38,7 +38,7 @@ function minute(value, fallback) {
 
 function themeName(value, fallback) {
   var name = typeof value === "string" ? value.trim() : ""
-  return name.length ? name : fallback
+  return name.length && name.length <= 255 ? name : fallback
 }
 
 // Coordinates are null unless they parse to a finite number inside the valid
@@ -79,7 +79,7 @@ function normalize(raw) {
     dayOffset: offsetMinutes(source.dayOffset, DEFAULTS.dayOffset),
     nightOffset: offsetMinutes(source.nightOffset, DEFAULTS.nightOffset),
     lastHandledBoundary: typeof source.lastHandledBoundary === "string"
-      ? source.lastHandledBoundary : ""
+      ? source.lastHandledBoundary.slice(0, 64) : ""
   }
 }
 
@@ -136,7 +136,7 @@ function parseWeatherLocation(text) {
   catch (error) { return null }
   if (!data || typeof data !== "object" || Array.isArray(data)) return null
   return {
-    name: typeof data.name === "string" ? data.name.trim() : "",
+    name: typeof data.name === "string" ? data.name.trim().slice(0, 128) : "",
     latitude: coordinate(data.latitude, 90),
     longitude: coordinate(data.longitude, 180)
   }
@@ -333,20 +333,18 @@ function displayText(value) {
   return String(value || "").replace(/</g, "‹").replace(/>/g, "›")
 }
 
-function parseThemeCatalog(text) {
-  var result = []
-  var seen = {}
-  var lines = String(text || "").split("\n")
-  for (var i = 0; i < lines.length; i++) {
-    var fields = lines[i].split("\t")
-    var name = String(fields[0] || "").trim()
-    if (!name || seen[name.toLowerCase()]) continue
-    var mode = String(fields[1] || "").trim().toLowerCase()
-    if (mode !== "light" && mode !== "dark") mode = ""
-    result.push({ name: name, mode: mode })
-    seen[name.toLowerCase()] = true
-  }
-  return result
+// ThemeCatalog.sh bounds the source before sorting. Keep the panel model
+// bounded independently, even if a helper emits extra records.
+function appendTheme(themes, line) {
+  if (themes.length >= 256 || !line || line.length > 261) return
+  var fields = line.split("\t")
+  var name = fields[0].trim()
+  if (!name || name.length > 255 || fields.length > 2) return
+  var key = name.toLowerCase()
+  if (themes.some(function(theme) { return theme.name.toLowerCase() === key })) return
+  var mode = String(fields[1] || "").trim().toLowerCase()
+  if (mode !== "light" && mode !== "dark") mode = ""
+  themes.push({ name: name, mode: mode })
 }
 
 function themeOptions(catalog, randomSelection) {

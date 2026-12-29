@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import ".." as Scheduler
 import "../Schedule.js" as Schedule
 
@@ -16,6 +17,16 @@ ShellRoot {
       if (switchBusy && root.stage === 0)
         root.check(locationSource === "timezone", "solar startup waits for the timezone")
     }
+  }
+
+  Process {
+    id: fixture
+    onExited: function(exitCode) { root.check(exitCode === 0, "input replacement and preservation") }
+  }
+
+  function replaceInputs(mode) {
+    fixture.command = ["bash", Quickshell.env("SERVICE_TEST_ROOT") + "/inputs", mode]
+    fixture.running = true
   }
 
   function check(condition, message) {
@@ -57,7 +68,8 @@ ShellRoot {
     running: true
     repeat: true
     onTriggered: {
-      if (!scheduler.loaded || !scheduler.themesLoaded || Date.now() < root.waitUntil) return
+      if (!scheduler.themesLoaded || Date.now() < root.waitUntil || fixture.running) return
+      if (!scheduler.loaded && root.stage < 16) return
       switch (root.stage) {
       case 0:
         if (scheduler.switchBusy || !scheduler.lastHandledBoundary) return
@@ -144,6 +156,34 @@ ShellRoot {
       case 14:
         if (!root.settled("Test Random")) return
         if (!root.check(!scheduler.lastError, "same random theme can shuffle again")) return
+        scheduler.setEnabled(false)
+        root.waitUntil = Date.now() + 250
+        root.stage++
+        break
+      case 15:
+        root.replaceInputs("oversize")
+        root.stage++
+        break
+      case 16:
+        if (scheduler.loaded || scheduler.currentTheme !== "Unknown") return
+        if (!root.check(!scheduler.enabled && scheduler.lastError.includes("16 KiB"),
+                        "an oversized config pauses scheduling")) return
+        if (!root.check(scheduler.locationSource === "timezone", "oversized weather uses timezone")) return
+        scheduler.setEnabled(true)
+        scheduler.updateSchedule({ dayTheme: "Must Not Write" })
+        root.waitUntil = Date.now() + 250
+        root.stage++
+        break
+      case 17:
+        if (!root.check(!scheduler.enabled && !scheduler.loaded, "invalid config stays protected")) return
+        root.replaceInputs("recover")
+        root.stage++
+        break
+      case 18:
+        if (!scheduler.loaded || scheduler.currentTheme !== "Recovered"
+            || scheduler.locationSource !== "weather") return
+        if (!root.check(scheduler.dayTheme === "Recovered" && !scheduler.lastError
+                        && scheduler.locationName === "Recovered", "corrected inputs reload")) return
         console.log("ok - service integration: " + root.checks + " checks")
         Qt.quit()
       }

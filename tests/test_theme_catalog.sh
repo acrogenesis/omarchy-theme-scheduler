@@ -6,6 +6,7 @@ trap 'rm -rf "$test_root"' EXIT
 
 export HOME="$test_root/home"
 export OMARCHY_PATH="$test_root/omarchy"
+script="$(dirname "$0")/../ThemeCatalog.sh"
 mkdir -p "$HOME/.config/omarchy/themes/custom-no-mode" \
   "$HOME/.config/omarchy/themes/overlaid" \
   "$OMARCHY_PATH/themes/dark-stock" \
@@ -18,7 +19,7 @@ printf 'mode = "dark"\n' >"$OMARCHY_PATH/themes/overlaid/colors.toml"
 printf 'mode = "light"\n' >"$HOME/.config/omarchy/themes/overlaid/colors.toml"
 
 expected=$'Custom No Mode\t\nDark Stock\tdark\nLight Stock\tlight\nOverlaid\tlight'
-actual=$(bash "$(dirname "$0")/../ThemeCatalog.sh")
+actual=$(bash "$script")
 
 if [[ $actual != "$expected" ]]; then
   printf 'FAIL theme catalog\nexpected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
@@ -26,3 +27,16 @@ if [[ $actual != "$expected" ]]; then
 fi
 
 printf 'ok - theme catalog reads modes and respects user overlays\n'
+
+themes="$HOME/.config/omarchy/themes"
+mkdir -p "$themes/"$'invalid\nrow' "$themes/"$'invalid\tfield' "$themes/long-file" "$themes/pipe"
+mkfifo "$themes/pipe/colors.toml"
+printf '%65536s\nmode = "dark"\n' '' >"$themes/long-file/colors.toml"
+actual=$(timeout 5 bash "$script")
+[[ $actual != *Invalid* && $actual == *$'Long File\t\n'* && $actual == *$'Pipe\t' ]]
+
+mkdir -p "$themes"/item-{001..300}
+timeout 15 bash "$script" >"$test_root/catalog"
+[[ $(wc -l <"$test_root/catalog") == 256 ]]
+[[ $(wc -c <"$test_root/catalog") -le $((256 * 262)) ]]
+printf 'ok - theme catalog caps names, rows and metadata reads, skips non-files\n'

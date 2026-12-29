@@ -13,7 +13,7 @@ mkdir -p "$test_root/config/tests"
 cp "$script_dir/test_service.qml" "$test_root/config/tests/TestService.qml"
 printf 'import "tests" as Tests\nTests.TestService {}\n' >"$test_root/config/shell.qml"
 cp "$repo_dir/Service.qml" "$repo_dir/Schedule.js" "$repo_dir/ThemeApply.sh" \
-  "$repo_dir/ThemeCatalog.sh" "$test_root/config/"
+  "$repo_dir/ThemeCatalog.sh" "$repo_dir/ReadSmallFile.sh" "$test_root/config/"
 
 export HOME="$test_root/home"
 export OMARCHY_PATH="$test_root/omarchy"
@@ -21,7 +21,8 @@ export QT_QPA_PLATFORM=offscreen
 export PATH="$test_root/bin:$PATH"
 export SERVICE_TEST_ROOT="$test_root"
 mkdir -p "$test_root/bin" "$HOME/.config/omarchy/theme-scheduler" \
-  "$HOME/.local/state/omarchy/current/theme" "$OMARCHY_PATH/themes/test-random"
+  "$HOME/.local/state/omarchy/current/theme" "$HOME/.local/state/omarchy/settings" \
+  "$OMARCHY_PATH/themes/test-random"
 # Start before the timezone resolves. Either solar period should apply Test One
 # once, with no intermediate switch based on the fixed fallback times.
 cat >"$test_root/config/TimezoneLocation.sh" <<'MOCK'
@@ -56,6 +57,30 @@ fi
 MOCK
 chmod +x "$test_root/bin/omarchy"
 
+# Replace watched files as an external editor would. Whitespace padding
+# keeps the oversized JSON valid, so accidental prefix parsing is visible.
+cat >"$test_root/inputs" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+config="$HOME/.config/omarchy/theme-scheduler/config.json"
+weather="$HOME/.local/state/omarchy/settings/weather.json"
+theme="$HOME/.local/state/omarchy/current/theme.name"
+if [[ $1 == oversize ]]; then
+  printf '%-16385s' '{"enabled":true}' >"$SERVICE_TEST_ROOT/oversize"
+  cp "$SERVICE_TEST_ROOT/oversize" "$config.new"
+  printf '%-16385s' '{"name":"Ignored","latitude":3,"longitude":4}' >"$weather.new"
+  printf '%-1025s' 'ignored' >"$theme.new"
+else
+  cmp "$config" "$SERVICE_TEST_ROOT/oversize"
+  printf '{"enabled":false,"dayTheme":"Recovered"}\n' >"$config.new"
+  printf '{"name":"Recovered","latitude":3,"longitude":4}\n' >"$weather.new"
+  printf 'recovered\n' >"$theme.new"
+fi
+mv "$config.new" "$config"
+mv "$weather.new" "$weather"
+mv "$theme.new" "$theme"
+MOCK
+
 if ! output=$(timeout 20 qs -p "$test_root/config/shell.qml" --no-color 2>&1); then
   printf '%s\n' "$output" >&2
   exit 1
@@ -78,4 +103,4 @@ if [[ ${#backgrounds[@]} != 2 || ${backgrounds[0]} == "${backgrounds[1]}" ]]; th
   exit 1
 fi
 
-printf 'ok - service integration: solar startup, active/inactive day and night edits, busy/failure queues, disabled state, random wallpapers\n'
+printf 'ok - service integration: solar startup, edits, queues, random wallpapers, oversized inputs and recovery\n'

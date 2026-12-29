@@ -20,7 +20,46 @@ QtObject {
   readonly property string themeApplyScriptPath: decodeURIComponent(
     String(Qt.resolvedUrl("ThemeApply.sh")).replace(/^file:\/\//, ""))
 
+  // FileView only watches the path and performs atomic writes. Limit bytes
+  // in the helper, before Quickshell buffers or decodes any file content.
+  component SmallFile: FileView {
+    id: inputFile
+    required property int byteLimit
+    signal received(string content, int result)
+    preload: false
+    watchChanges: true
+    printErrors: false
+    atomicWrites: true
+
+    readonly property string helper: decodeURIComponent(
+      String(Qt.resolvedUrl("ReadSmallFile.sh")).replace(/^file:\/\//, ""))
+    property bool pending: false
+    function refresh() {
+      if (reader.running) pending = true
+      else reader.running = true
+    }
+    onFileChanged: refresh()
+
+    readonly property Process reader: Process {
+      command: ["timeout", "3s", "bash", inputFile.helper, inputFile.path, String(inputFile.byteLimit)]
+      stdout: StdioCollector {
+        id: output
+        waitForEnd: true
+      }
+      onExited: function(exitCode) {
+        // An atomic replacement during a read invalidates that result.
+        if (inputFile.pending) {
+          inputFile.pending = false
+          Qt.callLater(inputFile.refresh)
+        } else {
+          inputFile.received(output.text, exitCode)
+        }
+      }
+    }
+  }
+
   property bool loaded: false
+  property bool currentThemeLoaded: false
   property bool enabled: false
   property string dayTheme: Schedule.DEFAULTS.dayTheme
   property string nightTheme: Schedule.DEFAULTS.nightTheme
@@ -136,10 +175,21 @@ QtObject {
     return config
   }
 
+  function rejectConfig(message) {
+    root.loaded = false
+    root.enabled = false
+    root.selectionApplyPending = false
+    root.lastError = message
+  }
+
   function applyConfig(text) {
     var parsed = {}
     try { parsed = text && text.trim() ? JSON.parse(text) : {} }
-    catch (error) { root.lastError = "Invalid config.json: " + error }
+    catch (error) {
+      root.rejectConfig("Invalid config.json. Repair the file to resume scheduling.")
+      return
+    }
+    if (!root.loaded) root.lastError = ""
     var config = Schedule.normalize(parsed)
     root.enabled = config.enabled
     root.dayTheme = config.dayTheme
@@ -159,6 +209,8 @@ QtObject {
   }
 
   function saveConfig(patch) {
+    // Never replace a file that failed to load with a set of defaults.
+    if (!root.loaded) return
     var config = root.currentConfig()
     for (const key in patch) config[key] = patch[key]
     config = Schedule.normalize(config)
@@ -168,6 +220,7 @@ QtObject {
   }
 
   function setEnabled(value) {
+    if (!root.loaded) return
     saveConfig({ enabled: value === true })
     if (value === true) Qt.callLater(root.applyNow)
     else {
@@ -177,6 +230,7 @@ QtObject {
   }
 
   function updateSchedule(patch) {
+    if (!root.loaded) return
     root.now = new Date()
     var activeKey = root.period === "day" ? "dayTheme" : "nightTheme"
     var previousTheme = root[activeKey]
@@ -193,7 +247,7 @@ QtObject {
   }
 
   function reconcile() {
-    if (!root.loaded || !root.enabled || !root.scheduleReady || root.switchBusy) return
+    if (!root.loaded || !root.currentThemeLoaded || !root.enabled || !root.scheduleReady || root.switchBusy) return
     root.now = new Date()
     var boundary = Schedule.boundaryToken(root.now, root.effectiveConfig())
     if (boundary === root.lastHandledBoundary && !root.selectionApplyPending) return
@@ -249,29 +303,31 @@ QtObject {
 
   property Process configDirProcess: Process {
     command: ["mkdir", "-p", root.configDir]
+    onExited: {
+      // The watcher needs a parent directory even on first install.
+      root.configFile.path = root.configPath
+      root.configFile.refresh()
+    }
   }
 
-  property FileView configFile: FileView {
-    path: root.configPath
-    watchChanges: true
-    printErrors: false
-    atomicWrites: true
-    onLoaded: root.applyConfig(text())
-    onLoadFailed: root.applyConfig("")
-    onFileChanged: reload()
+  property SmallFile configFile: SmallFile {
+    byteLimit: 16384
+    onReceived: function(content, result) {
+      if (result === 0) root.applyConfig(content)
+      else root.rejectConfig("Cannot read config.json. Use a text file of at most 16 KiB.")
+    }
   }
 
-  property FileView weatherLocationFile: FileView {
+  property SmallFile weatherLocationFile: SmallFile {
     path: root.weatherLocationPath
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.weatherLocation = Schedule.parseWeatherLocation(text())
-    onLoadFailed: root.weatherLocation = null
-    onFileChanged: reload()
+    byteLimit: 16384
+    onReceived: function(content, result) {
+      root.weatherLocation = result === 0 ? Schedule.parseWeatherLocation(content) : null
+    }
   }
 
   property Process timezoneProcess: Process {
-    command: ["bash", root.timezoneScriptPath]
+    command: ["timeout", "5s", "bash", root.timezoneScriptPath]
     stdout: StdioCollector {
       id: timezoneOutput
       waitForEnd: true
@@ -284,31 +340,33 @@ QtObject {
     }
   }
 
-  property FileView currentThemeFile: FileView {
+  property SmallFile currentThemeFile: SmallFile {
     path: root.currentThemePath
-    watchChanges: true
-    printErrors: false
-    onLoaded: root.currentTheme = Schedule.displayTheme(text())
-    onLoadFailed: root.currentTheme = "Unknown"
-    onFileChanged: reload()
+    byteLimit: 1024
+    onReceived: function(content, result) {
+      root.currentTheme = result === 0 ? Schedule.displayTheme(content) : "Unknown"
+      if (!root.currentThemeLoaded) {
+        root.currentThemeLoaded = true
+        Qt.callLater(root.reconcile)
+      }
+    }
   }
 
   property Process themeListProcess: Process {
-    command: ["bash", root.themeCatalogScriptPath]
-    stdout: StdioCollector {
+    command: ["timeout", "10s", "bash", root.themeCatalogScriptPath]
+    stdout: SplitParser {
       id: themeListOutput
-      waitForEnd: true
-    }
-    stderr: StdioCollector {
-      id: themeListError
-      waitForEnd: true
+      property var entries: []
+      onRead: function(line) { Schedule.appendTheme(entries, line) }
     }
     onExited: function(exitCode) {
+      const catalog = themeListOutput.entries
+      themeListOutput.entries = []
       if (exitCode !== 0) {
-        root.lastError = String(themeListError.text || "Could not list themes").trim()
+        root.lastError = "Could not list themes"
         return
       }
-      root.themes = Schedule.parseThemeCatalog(themeListOutput.text)
+      root.themes = catalog
       root.themesLoaded = true
       Qt.callLater(root.reconcile)
     }
@@ -329,7 +387,7 @@ QtObject {
         root.lastAction = root.pendingRandomBackground
           ? "Applied " + applied + " with a random wallpaper" : "Switched to " + applied
         root.lastError = ""
-        root.currentThemeFile.reload()
+        root.currentThemeFile.refresh()
       } else {
         root.lastError = String(switchError.text || "Theme switch failed").trim()
       }
@@ -355,6 +413,8 @@ QtObject {
 
   Component.onCompleted: {
     root.configDirProcess.running = true
+    root.weatherLocationFile.refresh()
+    root.currentThemeFile.refresh()
     root.timezoneProcess.running = true
     root.refreshThemes()
   }

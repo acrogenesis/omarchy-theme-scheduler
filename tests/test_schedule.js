@@ -72,7 +72,21 @@ eq("quarter-hour options", Schedule.timeOptions(15).length, 96);
 eq("time label", Schedule.timeLabel(65), "01:05");
 eq("slug display", Schedule.displayTheme("catppuccin-latte\n"), "Catppuccin Latte");
 
-const catalog = Schedule.parseThemeCatalog(
+function parseThemeCatalog(text) {
+  const themes = [];
+  for (const line of text.split("\n")) Schedule.appendTheme(themes, line);
+  return themes;
+}
+
+const largeCatalog = [];
+for (let i = 0; i < 400; i++) Schedule.appendTheme(largeCatalog, `Theme ${i}\tlight`);
+eq("the picker model stops at 256 themes", largeCatalog.length, 256);
+eq("oversized theme names and extra fields are discarded",
+  parseThemeCatalog("x".repeat(256) + "\tlight\nBroken\tname\tdark"), []);
+eq("weather display names are bounded", Schedule.parseWeatherLocation(
+  JSON.stringify({ name: "w".repeat(512), latitude: 0, longitude: 0 })).name.length, 128);
+
+const catalog = parseThemeCatalog(
   "Catppuccin\tdark\nCatppuccin Latte\tlight\nAether\t\nInvalid\tsepia\n"
 );
 eq("theme catalog modes", catalog, [
@@ -88,7 +102,7 @@ eq("random dark option", Schedule.themeOptions(catalog, Schedule.RANDOM_DARK)[0]
   description: "1 classified dark theme"
 });
 
-const unorderedCatalog = Schedule.parseThemeCatalog(
+const unorderedCatalog = parseThemeCatalog(
   "Zulu Light\tlight\nZulu Dark\tdark\nUnknown Zebra\t\nAlpha Dark\tdark\nUnknown Alpha\t\nAlpha Light\tlight\n"
 );
 eq("light picker groups light then dark then unclassified alphabetically",
@@ -115,7 +129,7 @@ eq("explicit theme resolves unchanged", Schedule.resolveTheme("Aether", catalog,
 eq("random mode excludes unclassified themes",
   Schedule.resolveTheme(Schedule.RANDOM_LIGHT, catalog, "", 0), "Catppuccin Latte");
 
-const darkCatalog = Schedule.parseThemeCatalog("One\tdark\nTwo\tdark\nThree\tdark\n");
+const darkCatalog = parseThemeCatalog("One\tdark\nTwo\tdark\nThree\tdark\n");
 eq("random avoids current theme when possible",
   Schedule.resolveTheme(Schedule.RANDOM_DARK, darkCatalog, "One", 0), "Two");
 eq("missing random pool fails closed",
