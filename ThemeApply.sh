@@ -16,8 +16,9 @@ current_theme=$(cat "$current_dir/theme.name" 2>/dev/null)
 # Reapplying a fixed theme should still shuffle its wallpaper without
 # rebuilding the palette or restarting themed applications.
 if [[ $current_theme != "$slug" ]]; then
-  # Avoid briefly showing the primary wallpaper before the random choice.
-  OMARCHY_THEME_SKIP_BACKGROUND=1 omarchy theme set "$theme" || exit $?
+  # Theme hooks can move staged images into a different gallery. Wait for
+  # them before listing candidates, without flashing the primary wallpaper.
+  OMARCHY_THEME_SKIP_BACKGROUND=1 OMARCHY_THEME_WAIT=1 omarchy theme set "$theme" || exit $?
 fi
 
 # A manual theme change may have happened while the theme command ran.

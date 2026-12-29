@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [Feature] Optional random wallpaper variants for fixed and random scheduled themes.
 - [Feature] Apply edits to the current period's theme immediately while automatic switching is on.
 - [Fix] Wait for the theme catalog before resolving random choices at startup.
+- [Fix] Wait for the solar location on startup to avoid an unnecessary theme change.
+- [Fix] Choose random wallpapers after theme hooks finish moving images.
 - [Fix] Timezone location lookup follows Debian/Ubuntu zoneinfo symlinks.
 
 ## [0.3.0] - 2026-08-16

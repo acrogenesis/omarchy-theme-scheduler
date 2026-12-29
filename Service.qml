@@ -36,11 +36,9 @@ Item {
   property int nightOffset: Schedule.DEFAULTS.nightOffset
   property string lastHandledBoundary: ""
 
-  // The two inherited sources, null until their file loads and their process
-  // exits. Both are re-read when they change, so moving the weather location
-  // or the system timezone moves the sun without a restart.
-  property var weatherLocation: null
-  property var timezoneLocation: null
+  // Undefined means the lookup is pending. Null means it found no location.
+  property var weatherLocation: undefined
+  property var timezoneLocation: undefined
 
   readonly property var resolvedLocation: Schedule.resolveLocation(
     { latitude: root.latitude, longitude: root.longitude },
@@ -50,6 +48,13 @@ Item {
   readonly property string locationSource: resolvedLocation.source
   readonly property string locationName: resolvedLocation.name
   readonly property string locationSummary: Schedule.locationLabel(resolvedLocation)
+
+  // On startup the fixed fallback can be in a different period. Wait only
+  // for sources that could still change the solar schedule.
+  readonly property bool scheduleReady: root.scheduleMode !== "solar"
+    || root.locationSource === "manual"
+    || (root.weatherLocation !== undefined
+        && (root.locationSource === "weather" || root.timezoneLocation !== undefined))
 
   // What would be used if nothing were typed here. The panel needs this even
   // while manual coordinates are winning, to know whether offering to fall back
@@ -188,7 +193,7 @@ Item {
   }
 
   function reconcile() {
-    if (!root.loaded || !root.enabled || root.switchBusy) return
+    if (!root.loaded || !root.enabled || !root.scheduleReady || root.switchBusy) return
     root.now = new Date()
     var boundary = Schedule.boundaryToken(root.now, root.effectiveConfig())
     if (boundary === root.lastHandledBoundary && !root.selectionApplyPending) return
@@ -347,6 +352,7 @@ Item {
   // A location arriving after startup, or changing later, moves every boundary.
   // Reconciling makes the schedule catch up the same way it does after sleep.
   onResolvedLocationChanged: Qt.callLater(root.reconcile)
+  onScheduleReadyChanged: if (root.scheduleReady) Qt.callLater(root.reconcile)
 
   Component.onCompleted: {
     root.configDirProcess.running = true

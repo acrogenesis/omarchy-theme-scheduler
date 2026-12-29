@@ -11,7 +11,7 @@ repo_dir=$(cd "$script_dir/.." && pwd)
 mkdir -p "$test_root/config"
 cp "$script_dir/test_service.qml" "$test_root/config/shell.qml"
 cp "$repo_dir/Service.qml" "$repo_dir/Schedule.js" "$repo_dir/ThemeApply.sh" \
-  "$repo_dir/ThemeCatalog.sh" "$repo_dir/TimezoneLocation.sh" "$test_root/config/"
+  "$repo_dir/ThemeCatalog.sh" "$test_root/config/"
 
 export HOME="$test_root/home"
 export OMARCHY_PATH="$test_root/omarchy"
@@ -20,9 +20,15 @@ export PATH="$test_root/bin:$PATH"
 export SERVICE_TEST_ROOT="$test_root"
 mkdir -p "$test_root/bin" "$HOME/.config/omarchy/theme-scheduler" \
   "$HOME/.local/state/omarchy/current/theme" "$OMARCHY_PATH/themes/test-random"
-printf '{"enabled":false,"dayTheme":"Test One","nightTheme":"Test Inactive"}\n' \
+# Start before the timezone resolves. Either solar period should apply Test One
+# once, with no intermediate switch based on the fixed fallback times.
+cat >"$test_root/config/TimezoneLocation.sh" <<'MOCK'
+sleep 0.3
+printf 'Test/City\t+0000+00000\n'
+MOCK
+printf '{"enabled":true,"scheduleMode":"solar","dayTheme":"Test One","nightTheme":"Test One"}\n' \
   >"$HOME/.config/omarchy/theme-scheduler/config.json"
-printf 'test-one\n' >"$HOME/.local/state/omarchy/current/theme.name"
+printf 'test-startup\n' >"$HOME/.local/state/omarchy/current/theme.name"
 printf 'mode = "dark"\n' >"$OMARCHY_PATH/themes/test-random/colors.toml"
 
 cat >"$test_root/bin/omarchy" <<'MOCK'
@@ -57,7 +63,7 @@ if [[ $output != *'ok - service integration:'* || $output == *'FAIL:'* ]]; then
   exit 1
 fi
 
-expected=$'Test Two\nTest Three\nTest Five\nTest Fail\nTest Recovery\nTest Night\nTest Random'
+expected=$'Test One\nTest Two\nTest Three\nTest Five\nTest Fail\nTest Recovery\nTest Night\nTest Random'
 actual=$(cat "$test_root/themes")
 if [[ $actual != "$expected" ]]; then
   printf 'FAIL service theme calls\nexpected:\n%s\nactual:\n%s\n' "$expected" "$actual" >&2
@@ -70,4 +76,4 @@ if [[ ${#backgrounds[@]} != 2 || ${backgrounds[0]} == "${backgrounds[1]}" ]]; th
   exit 1
 fi
 
-printf 'ok - service integration: active/inactive day and night edits, busy/failure queues, disabled state, random wallpapers\n'
+printf 'ok - service integration: solar startup, active/inactive day and night edits, busy/failure queues, disabled state, random wallpapers\n'

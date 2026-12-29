@@ -10,7 +10,13 @@ ShellRoot {
   property double waitUntil: 0
   property string boundary: ""
 
-  Scheduler.Service { id: scheduler }
+  Scheduler.Service {
+    id: scheduler
+    onSwitchBusyChanged: {
+      if (switchBusy && root.stage === 0)
+        root.check(locationSource === "timezone", "solar startup waits for the timezone")
+    }
+  }
 
   function check(condition, message) {
     if (!condition) {
@@ -54,6 +60,8 @@ ShellRoot {
       if (!scheduler.loaded || !scheduler.themesLoaded || Date.now() < root.waitUntil) return
       switch (root.stage) {
       case 0:
+        if (scheduler.switchBusy || !scheduler.lastHandledBoundary) return
+        if (!root.check(scheduler.currentTheme === "Test One", "solar startup applied the theme")) return
         root.configurePeriod(true)
         root.stage++
         break

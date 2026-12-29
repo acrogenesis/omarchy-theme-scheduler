@@ -26,6 +26,10 @@ if [[ $1 == theme && $2 == set && $# == 3 ]]; then
   rm -rf "$current/theme"
   cp -a "$TEST_ROOT/fixtures/$slug" "$current/theme"
   printf '%s\n' "${CHANGED_THEME:-$slug}" >"$current/theme.name"
+  # A noninteractive theme change returns before its hooks unless asked to wait.
+  if [[ ${OMARCHY_THEME_WAIT:-} == 1 && -f "$current/theme/backgrounds/stock.webp" ]]; then
+    mv "$current/theme/backgrounds/stock.webp" "$HOME/.config/omarchy/backgrounds/$slug/wide.webp"
+  fi
 elif [[ $1 == theme && $2 == bg && $3 == set && $# == 4 ]]; then
   printf '%s' "$4" >"$TEST_ROOT/applied-background"
   [[ ${BG_EXIT:-0} == 0 ]] || exit "$BG_EXIT"
@@ -60,7 +64,7 @@ reset_case() {
   rm -f "$test_root/applied-theme" "$test_root/applied-background" "$test_root/skip-background" "$test_root/pool"
   mkdir -p "$current/theme/backgrounds" "$extras" "$test_root/fixtures/test-theme/backgrounds"
   printf 'other-theme\n' >"$current/theme.name"
-  unset APPLY_EXIT BG_EXIT CHANGED_THEME SHUF_INDEX
+  unset APPLY_EXIT BG_EXIT CHANGED_THEME SHUF_INDEX OMARCHY_THEME_WAIT
 }
 
 reset_case
@@ -68,6 +72,12 @@ bash "$script" "Test Theme"
 equal 'default applies the configured theme' "$(cat "$test_root/applied-theme")" 'Test Theme'
 equal 'default retains Omarchy background behavior' "$(cat "$test_root/skip-background")" ''
 equal 'default does not shuffle' "$(test -f "$test_root/pool" && echo yes || echo no)" no
+
+reset_case
+touch "$test_root/fixtures/test-theme/backgrounds/stock.webp"
+bash "$script" "Test Theme" true
+equal 'random selection sees the wallpaper after the theme hook moves it' \
+  "$(readlink "$current/background")" "$extras/wide.webp"
 
 reset_case
 touch "$test_root/fixtures/test-theme/backgrounds/1-primary.png" \
