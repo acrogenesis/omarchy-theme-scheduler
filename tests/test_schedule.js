@@ -133,6 +133,18 @@ eq("next switch labels random selection",
   Schedule.nextSwitchText(new Date(2026, 7, 12, 12, 0), randomSchedule),
   "Today at 19:00 · Random dark theme");
 
+const markup = '<img src="https://example.invalid/image">';
+const display = '‹img src="https://example.invalid/image"›';
+const option = Schedule.themeOptions([{ name: markup, mode: "dark" }], Schedule.RANDOM_DARK)[1];
+eq("picker label is plain text", option.label, display);
+eq("picker value keeps the exact theme name", option.value, markup);
+eq("bar tooltip cannot load markup from a scheduled theme", Schedule.displayText(
+  Schedule.nextSwitchText(new Date(2026, 7, 12, 12, 0), { ...config, nightTheme: markup })),
+  "Today at 19:00 · " + display);
+eq("location tooltip cannot load markup from weather settings", Schedule.displayText(
+  Schedule.locationLabel({ name: markup, source: "weather" })),
+  display + " — shared with the weather panel");
+
 // --- Location --------------------------------------------------------------
 
 // tzdata ISO 6709: degrees and minutes, optionally seconds.

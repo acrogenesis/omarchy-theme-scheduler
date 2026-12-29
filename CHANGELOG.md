@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
+- [Breaking] The plugin ID and IPC target are now `io.github.acrogenesis.theme-scheduler`.
+  Follow the [one-time migration](README.md#upgrading-from-040-or-earlier) to keep using your saved schedule.
+- [Fix] Size the widget to the bar on all four screen edges. Fit the panel to the available height.
+- [Fix] Bind the panel directly to the scheduler and avoid Qt 6.12 property collisions.
+- [Fix] Keep markup from theme and location names out of shared controls and tooltips.
+
 ## [0.4.0] - 2026-12-29
 
 - [Feature] Optional random wallpaper variants for fixed and random scheduled themes.
@@ -47,7 +55,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Persistent configuration under `~/.config/omarchy/theme-scheduler/`.
 - Scheduling unit tests and GitHub Actions CI.
 
-[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/45f4720110d566db8078a59785244af37613ec92...v0.4.0
 [0.3.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/v0.2.0...45f4720110d566db8078a59785244af37613ec92
 [0.2.0]: https://github.com/acrogenesis/omarchy-theme-scheduler/compare/b01e7f6d13f258c0b4e58f3116d275eeea981035...v0.2.0

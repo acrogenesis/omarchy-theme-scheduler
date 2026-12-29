@@ -8,8 +8,10 @@ test_root=$(mktemp -d)
 trap 'rm -rf "$test_root"' EXIT
 script_dir=$(cd "$(dirname "$0")" && pwd)
 repo_dir=$(cd "$script_dir/.." && pwd)
-mkdir -p "$test_root/config"
-cp "$script_dir/test_service.qml" "$test_root/config/shell.qml"
+mkdir -p "$test_root/config/tests"
+# Keep the production import paths inside Quickshell's test config root.
+cp "$script_dir/test_service.qml" "$test_root/config/tests/TestService.qml"
+printf 'import "tests" as Tests\nTests.TestService {}\n' >"$test_root/config/shell.qml"
 cp "$repo_dir/Service.qml" "$repo_dir/Schedule.js" "$repo_dir/ThemeApply.sh" \
   "$repo_dir/ThemeCatalog.sh" "$test_root/config/"
 

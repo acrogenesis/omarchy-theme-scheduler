@@ -1,52 +1,36 @@
 import QtQuick
-import QtQuick.Controls
-import Quickshell
 import Quickshell.Io
-import qs.Commons
 import qs.Ui
+import "." as Scheduler
 import "Schedule.js" as Schedule
 
 BarWidget {
   id: root
-  moduleName: "acrogenesis.theme-scheduler"
+  moduleName: "io.github.acrogenesis.theme-scheduler"
 
-  readonly property var scheduler: bar && bar.shell
-    ? bar.shell.serviceFor(root.moduleName) : null
+  // The shell supplies the concrete bar through BarWidget's QtObject property.
+  readonly property var hostBar: root.bar
+  readonly property var scheduler: hostBar && hostBar.shell
+    ? hostBar.shell.serviceFor(root.moduleName) : null
   readonly property bool ready: scheduler !== null
-  readonly property bool opened: panelLoader.item ? panelLoader.item.opened === true : false
+  readonly property bool opened: panel.opened
 
-  // Item does not derive implicit size from children. Without forwarding the
-  // button's size, Omarchy creates a live but zero-width bar slot: IPC can open
-  // the panel, yet there is nothing on the bar to click.
-  implicitWidth: button.implicitWidth
-  implicitHeight: button.implicitHeight
+  // Fill the bar's thickness and reserve the button's natural size along it.
+  implicitWidth: root.vertical ? root.barSize : button.implicitWidth
+  implicitHeight: root.vertical ? button.implicitHeight : root.barSize
 
-  function open() { if (panelLoader.item) panelLoader.item.open() }
-  function close() { if (panelLoader.item) panelLoader.item.close() }
-  function toggle() { if (panelLoader.item) panelLoader.item.toggle() }
+  function open() { panel.open() }
+  function close() { panel.close() }
+  function toggle() { panel.toggle() }
   function applyNow() { if (ready) scheduler.applyNow() }
 
-  function injectPanel() {
-    var target = panelLoader.item
-    if (!target) return
-    target.bar = root.bar
-    target.anchorItem = button
-    target.hostWidget = root
-    target.service = root.scheduler
-  }
-
-  onBarChanged: injectPanel()
-  onSchedulerChanged: injectPanel()
-
-  Loader {
-    id: panelLoader
-    active: true
-    source: Qt.resolvedUrl("Panel.qml")
-    visible: false
-    onLoaded: {
-      root.injectPanel()
-      Qt.callLater(root.injectPanel)
-    }
+  Scheduler.Panel {
+    id: panel
+    moduleName: root.moduleName
+    bar: root.bar
+    anchorItem: button
+    hostWidget: root
+    service: root.scheduler
   }
 
   IpcHandler {
@@ -87,7 +71,8 @@ BarWidget {
     dimmed: !root.ready || !root.scheduler.enabled
     active: root.ready && root.scheduler.lastError !== ""
     tooltipText: !root.ready ? "Theme Scheduler unavailable"
-      : (root.scheduler.enabled ? root.scheduler.nextSwitchText : "Theme Scheduler is off")
+      : (root.scheduler.enabled ? Schedule.displayText(root.scheduler.nextSwitchText)
+                                : "Theme Scheduler is off")
     onPressed: function(code) {
       if (code === Qt.MiddleButton) root.applyNow()
       else root.toggle()

@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "Schedule.js" as Schedule
 
-Item {
+QtObject {
   id: root
 
   readonly property string home: Quickshell.env("HOME")
@@ -160,7 +160,7 @@ Item {
 
   function saveConfig(patch) {
     var config = root.currentConfig()
-    for (var key in patch) config[key] = patch[key]
+    for (const key in patch) config[key] = patch[key]
     config = Schedule.normalize(config)
     var text = JSON.stringify(config, null, 2) + "\n"
     configFile.setText(text)
@@ -214,7 +214,7 @@ Item {
     var target = Schedule.resolveTheme(selection, root.themes,
                                        root.currentTheme, Math.random())
     if (!target) {
-      var mode = Schedule.randomMode(selection)
+      const mode = Schedule.randomMode(selection)
       root.lastError = "No " + mode + " themes declare a mode in colors.toml."
       return
     }
@@ -322,14 +322,14 @@ Item {
     onExited: function(exitCode) {
       root.switchBusy = false
       if (exitCode === 0) {
-        var applied = root.pendingTheme
+        const applied = root.pendingTheme
         root.lastHandledBoundary = root.pendingBoundary
         root.currentTheme = applied
         root.saveConfig({ lastHandledBoundary: root.pendingBoundary })
         root.lastAction = root.pendingRandomBackground
           ? "Applied " + applied + " with a random wallpaper" : "Switched to " + applied
         root.lastError = ""
-        currentThemeFile.reload()
+        root.currentThemeFile.reload()
       } else {
         root.lastError = String(switchError.text || "Theme switch failed").trim()
       }
@@ -340,8 +340,7 @@ Item {
     }
   }
 
-  SystemClock {
-    id: clock
+  readonly property SystemClock clock: SystemClock {
     precision: SystemClock.Minutes
     onDateChanged: {
       root.now = date

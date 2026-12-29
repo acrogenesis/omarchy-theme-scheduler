@@ -1,3 +1,5 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Controls
 import qs.Commons
@@ -7,17 +9,18 @@ import "Schedule.js" as Schedule
 
 Panel {
   id: root
-  moduleName: "acrogenesis.theme-scheduler"
   manageIpc: false
 
   property var anchorItem: null
   property var hostWidget: null
   property var service: null
+  readonly property var hostBar: root.bar
+  readonly property var fonts: Style.font
   readonly property var barIdentity: hostWidget || root
-  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property color foreground: hostBar ? hostBar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.45)
-  readonly property color urgent: bar ? bar.urgent : Commons.Color.urgent
-  readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
+  readonly property color urgent: hostBar ? hostBar.urgent : Commons.Color.urgent
+  readonly property string fontFamily: hostBar ? hostBar.fontFamily : root.fonts.family
   readonly property var timeOptions: Schedule.timeOptions(15)
   readonly property bool dropdownOpen: dayThemePicker.popupOpen
     || nightThemePicker.popupOpen || dayTimePicker.popupOpen || nightTimePicker.popupOpen
@@ -57,8 +60,8 @@ Panel {
   function toggle() { opened ? close() : open() }
 
   function switchPanel(direction) {
-    if (bar && typeof bar.switchPanelFrom === "function")
-      return bar.switchPanelFrom(barIdentity, direction)
+    if (hostBar && typeof hostBar.switchPanelFrom === "function")
+      return hostBar.switchPanelFrom(barIdentity, direction)
     return false
   }
 
@@ -70,7 +73,7 @@ Panel {
     open: root.opened
     focusTarget: keyCatcher
     contentWidth: panel.fittedContentWidth(Style.space(430))
-    contentHeight: panel.fittedContentHeight(content.implicitHeight, Style.space(620))
+    contentHeight: panel.fittedContentHeight(panelContent.implicitHeight)
 
     PanelKeyCatcher {
       id: keyCatcher
@@ -87,14 +90,14 @@ Panel {
       Flickable {
         anchors.fill: parent
         contentWidth: width
-        contentHeight: content.implicitHeight
+        contentHeight: panelContent.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         Column {
-          id: content
+          id: panelContent
           width: parent.width
           spacing: Style.space(12)
 
@@ -102,7 +105,8 @@ Panel {
             width: parent.width
             title: "Theme Scheduler"
             meta: !root.service ? "Service unavailable"
-              : (root.service.enabled ? root.service.nextSwitchText : "Automatic switching is off")
+              : (root.service.enabled ? Schedule.displayText(root.service.nextSwitchText)
+                                      : "Automatic switching is off")
             foreground: root.foreground
             fontFamily: root.fontFamily
             iconComponent: Component {
@@ -111,7 +115,7 @@ Panel {
                 textFormat: Text.PlainText
                 color: root.foreground
                 font.family: root.fontFamily
-                font.pixelSize: Style.font.display
+                font.pixelSize: root.fonts.display
               }
             }
           }
@@ -172,7 +176,7 @@ Panel {
                 textFormat: Text.PlainText
                 color: root.foreground
                 font.family: root.fontFamily
-                font.pixelSize: Style.font.bodySmall
+                font.pixelSize: root.fonts.bodySmall
                 wrapMode: Text.WordWrap
               }
 
@@ -182,8 +186,8 @@ Panel {
                 visible: root.locationInheritable
                 text: root.coordinatesVisible ? "Use inherited" : "Set manually"
                 tooltipText: root.service && !root.coordinatesVisible
-                  ? "Enter coordinates instead of " + root.service.inheritedSummary : ""
-                fontSize: Style.font.caption
+                  ? "Enter coordinates instead of " + Schedule.displayText(root.service.inheritedSummary) : ""
+                fontSize: root.fonts.caption
                 focusable: true
                 foreground: root.foreground
                 fontFamily: root.fontFamily
@@ -216,7 +220,7 @@ Panel {
                   textFormat: Text.PlainText
                   color: root.dim
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.caption
+                  font.pixelSize: root.fonts.caption
                 }
 
                 TextField {
@@ -248,7 +252,7 @@ Panel {
                   textFormat: Text.PlainText
                   color: root.dim
                   font.family: root.fontFamily
-                  font.pixelSize: Style.font.caption
+                  font.pixelSize: root.fonts.caption
                 }
 
                 TextField {
@@ -284,7 +288,7 @@ Panel {
               textFormat: Text.PlainText
               color: root.foreground
               font.family: root.fontFamily
-              font.pixelSize: Style.font.bodySmall
+              font.pixelSize: root.fonts.bodySmall
               wrapMode: Text.WordWrap
             }
 
@@ -295,7 +299,7 @@ Panel {
               textFormat: Text.PlainText
               color: root.urgent
               font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
+              font.pixelSize: root.fonts.caption
               wrapMode: Text.WordWrap
             }
 
@@ -430,7 +434,7 @@ Panel {
               textFormat: Text.PlainText
               color: root.foreground
               font.family: root.fontFamily
-              font.pixelSize: Style.font.bodySmall
+              font.pixelSize: root.fonts.bodySmall
               wrapMode: Text.WordWrap
             }
 
@@ -442,7 +446,7 @@ Panel {
               textFormat: Text.PlainText
               color: root.service && root.service.lastError !== "" ? root.urgent : root.dim
               font.family: root.fontFamily
-              font.pixelSize: Style.font.caption
+              font.pixelSize: root.fonts.caption
               wrapMode: Text.WordWrap
             }
           }
@@ -465,7 +469,7 @@ Panel {
             textFormat: Text.PlainText
             color: root.dim
             font.family: root.fontFamily
-            font.pixelSize: Style.font.caption
+            font.pixelSize: root.fonts.caption
             wrapMode: Text.WordWrap
           }
         }

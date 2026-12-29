@@ -327,6 +327,12 @@ function selectionLabel(value) {
   return mode ? "Random " + mode + " theme" : String(value || "")
 }
 
+// Shared controls can use Qt.AutoText. Keep markup out of display strings
+// without changing the theme names used for selection, storage or commands.
+function displayText(value) {
+  return String(value || "").replace(/</g, "‹").replace(/>/g, "›")
+}
+
 function parseThemeCatalog(text) {
   var result = []
   var seen = {}
@@ -377,7 +383,7 @@ function themeOptions(catalog, randomSelection) {
     if (!theme || !theme.name) continue
     options.push({
       value: theme.name,
-      label: theme.name,
+      label: displayText(theme.name),
       description: theme.mode ? theme.mode + " theme" : "theme mode not declared"
     })
   }

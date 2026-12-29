@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
-import "." as Scheduler
-import "Schedule.js" as Schedule
+import ".." as Scheduler
+import "../Schedule.js" as Schedule
 
 ShellRoot {
   id: root

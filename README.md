@@ -4,7 +4,7 @@ Automatically switch between a light and dark Omarchy theme at sunrise and
 sunset, or at times you set. The plugin runs inside Omarchy Shell, catches up
 after sleep or restart, and does not require root access or systemd units.
 
-![The Theme Scheduler panel set to sunrise and sunset, showing the location picked up from the system timezone and today's computed sun times](preview.png)
+![Theme Scheduler using Melbourne sunrise and sunset times, with wallpaper randomization enabled](preview.png)
 
 ## Features
 
@@ -25,19 +25,41 @@ after sleep or restart, and does not require root access or systemd units.
 omarchy plugin add https://github.com/acrogenesis/omarchy-theme-scheduler.git --enable
 ```
 
-The plugin is safe on first install: its internal automation toggle defaults
-to off. Add its widget to the bar, choose the two themes and times, then enable
-automatic switching.
+On first install, automatic switching is off. Choose the two themes and
+times in the bar panel, then enable automatic switching.
+
+## Upgrading from 0.4.0 or earlier
+
+The marketplace retired `acrogenesis.theme-scheduler`. Version 0.5.0 uses
+`io.github.acrogenesis.theme-scheduler`. A regular plugin update changes
+the manifest but leaves the installation directory and bar entry under the
+old ID. Migrate once, even if you already pulled the new version.
+
+For a standard Git install, save any local code edits first. The remove
+command deletes the plugin checkout. It leaves your schedule, selected themes,
+wallpaper preference and automation setting in
+`~/.config/omarchy/theme-scheduler/config.json`.
+
+```bash
+omarchy plugin remove acrogenesis.theme-scheduler
+omarchy plugin add https://github.com/acrogenesis/omarchy-theme-scheduler.git --enable
+omarchy-shell io.github.acrogenesis.theme-scheduler status
+```
+
+Choose the previous bar section during installation. Replace the old ID in
+custom shortcuts and scripts. If you manage `shell.json` yourself, replace
+the old widget ID in place. Keep only one scheduler enabled.
 
 ## Requirements
 
 - Omarchy 4 with the Quattro shell plugin API
-- No external packages, root access, or background system services
+- Bash, GNU coreutils, findutils, sed, awk and tzdata, included in Omarchy
+- No extra packages, root access or network service required
 
 ## Remove
 
 ```bash
-omarchy plugin remove acrogenesis.theme-scheduler
+omarchy plugin remove io.github.acrogenesis.theme-scheduler
 ```
 
 Removing the plugin leaves its settings at
@@ -45,20 +67,24 @@ Removing the plugin leaves its settings at
 them. Delete that file separately only if you also want to discard the saved
 schedule and theme choices.
 
-For local development:
+## Local checkout
+
+For a development install, link the checkout instead of installing a second
+copy. When migrating an existing development link, unlink the old ID first.
 
 ```bash
-ln -sfn "$PWD" ~/.config/omarchy/plugins/acrogenesis.theme-scheduler
-omarchy plugin enable acrogenesis.theme-scheduler --section right
+ln -s "$PWD" ~/.config/omarchy/plugins/io.github.acrogenesis.theme-scheduler
+omarchy-shell shell rescanPlugins
+omarchy plugin enable io.github.acrogenesis.theme-scheduler --section right
 ```
 
 ## Commands
 
 ```bash
-omarchy-shell acrogenesis.theme-scheduler status
-omarchy-shell acrogenesis.theme-scheduler enable
-omarchy-shell acrogenesis.theme-scheduler disable
-omarchy-shell acrogenesis.theme-scheduler applyNow
+omarchy-shell io.github.acrogenesis.theme-scheduler status
+omarchy-shell io.github.acrogenesis.theme-scheduler enable
+omarchy-shell io.github.acrogenesis.theme-scheduler disable
+omarchy-shell io.github.acrogenesis.theme-scheduler applyNow
 ```
 
 ## How scheduling behaves
@@ -139,14 +165,25 @@ sunrise and sunset fall either side of local midnight.
 
 ## Development
 
+The portable checks use Node.js, Bash and ShellCheck.
+
 ```bash
+node tests/test_manifest.js
 node tests/test_schedule.js
+shellcheck ./*.sh tests/*.sh
 bash tests/test_theme_catalog.sh
 bash tests/test_theme_apply.sh
 bash tests/test_timezone_location.sh
-bash tests/test_service.sh # Quickshell integration with an isolated HOME
+```
+
+On Omarchy, also run the manifest validator, Qt 6 lint with real shell
+imports, and the Quickshell service test. The service test runs in a
+temporary home and replaces theme commands with a test double.
+
+```bash
 omarchy plugin validate .
-qmllint -I /usr/share/omarchy/shell ./*.qml
+bash tests/lint_qml.sh
+bash tests/test_service.sh
 ```
 
 ## License
